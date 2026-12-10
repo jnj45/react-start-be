@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    인증 SQL (매퍼 인터페이스: auth/AuthMapper.java)
+
+    [MyBatis XML 작성법]
+    - <select>/<insert>/<update>/<delete> 의 id = 인터페이스 메서드 이름
+    - #{이름}: 값을 PreparedStatement 파라미터(?)로 안전하게 바인딩 (SQL 인젝션 방지). ${이름}(문자열 치환)은 쓰지 않는다
+    - resultType: 조회 결과를 담을 record. 컬럼 user_name → 필드 userName 으로 자동 매핑
+      (application.yml mybatis.configuration: map-underscore-to-camel-case, arg-name-based-constructor-auto-mapping)
+      record는 모든 필드를 생성자로 받으므로 SELECT 에 record의 모든 필드를 빠짐없이 적는다
+    - 시각 비교(만료 등)는 DB 시각 now() 기준으로 SQL에서 한다
+    - XML 안에서 < 는 &lt; 로 쓴다 (또는 <![CDATA[ ... ]]>)
+-->
+<mapper namespace="com.reactstart.auth.AuthMapper">
+
+    <select id="findUser" resultType="com.reactstart.auth.UserAccount">
+        SELECT user_id, password, user_name, role, dept_name, otp_enabled
+          FROM app_user
+         WHERE user_id = #{userId}
+           AND use_yn = 'Y'
+    </select>
+
+    <select id="findUserOtp" resultType="com.reactstart.auth.UserOtp">
+        SELECT user_id, secret, last_step, pending_secret
+          FROM user_otp
+         WHERE user_id = #{userId}
+    </select>
+
+    <insert id="savePendingSecret">
+        INSERT INTO user_otp (user_id, pending_secret)
+        VALUES (#{userId}, #{pendingSecret})
+        ON CONFLICT (user_id)
+        DO UPDATE SET pending_secret = EXCLUDED.pending_secret,
+                      updated_at     = now()
+    </insert>
+
+    <!-- ON CONFLICT ... DO UPDATE ... WHERE: 조건(이전 step보다 큼)을 만족할 때만 변경 → 처리 건수 0이면 재사용 -->
+    <insert id="registerOtpSecret">
+        INSERT INTO user_otp (user_id, secret, last_step, pending_secret, updated_at)
+        VALUES (#{userId}, #{secret}, #{step}, NULL, now())
+        ON CONFLICT (user_id)
+        DO UPDATE SET secret         = EXCLUDED.secret,
+                      last_step      = EXCLUDED.last_step,
+                      pending_secret = NULL,
+                      updated_at     = now()
+                WHERE user_otp.last_step &lt; EXCLUDED.last_step
+    </insert>
+
+    <select id="countValidTrustedDevice" resultType="int">
+        SELECT COUNT(*)
+          FROM trusted_device
+         WHERE token_hash = #{tokenHash}
+           AND user_id = #{userId}
+           AND expires_at > now()
+    </select>
+
+    <insert id="insertTrustedDevice">
+        INSERT INTO trusted_device (token_hash, user_id, expires_at)
+        VALUES (#{tokenHash}, #{userId}, now() + #{ttlSeconds} * INTERVAL '1 second')
+    </insert>
+
+    <delete id="deleteExpiredOtpChallenges">
+        DELETE FROM otp_challenge WHERE expires_at &lt; now()
+    </delete>
+
+    <insert id="insertOtpChallenge">
+        INSERT INTO otp_challenge (otp_token, user_id, setup_secret, expires_at)
+        VALUES (#{otpToken}, #{userId}, #{setupSecret}, now() + #{ttlSeconds} * INTERVAL '1 second')
+    </insert>
+
+    <select id="findOtpChallengeForUpdate" resultType="com.reactstart.auth.OtpChallenge">
+        SELECT otp_token, user_id, setup_secret, attempts,
+               (expires_at &lt; now()) AS expired
+          FROM otp_challenge
+         WHERE otp_token = #{otpToken}
+           FOR UPDATE
+    </select>
+
+    <update id="updateOtpAttempts">
+        UPDATE otp_challenge SET attempts = #{attempts} WHERE otp_token = #{otpToken}
+    </update>
+
+    <delete id="deleteOtpChallenge">
+        DELETE FROM otp_challenge WHERE otp_token = #{otpToken}
+    </delete>
+
+</mapper>

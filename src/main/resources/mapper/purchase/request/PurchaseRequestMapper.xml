@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    구매요청 SQL. XML 매퍼 기본은 mapper/auth/AuthMapper.xml, 동적 SQL(<if>)은 mapper/code/CodeMapper.xml 참고
+
+    [이 파일에서 처음 쓰는 문법]
+    - <sql id> + <include refid>: 여러 SELECT에서 같이 쓰는 컬럼 목록을 한 번만 작성
+    - <where>: 안의 조건 앞에 WHERE를 붙여 준다
+    - <foreach>: 리스트를 돌며 SQL을 반복 생성 (여러 행 INSERT)
+    날짜는 화면 형식('YYYY-MM-DD', 없으면 '')으로 SQL에서 바꿔 돌려준다.
+-->
+<mapper namespace="com.reactstart.purchase.request.PurchaseRequestMapper">
+
+    <!-- 목록·상세 공통 컬럼 (PurchaseRequest record 필드) -->
+    <sql id="listColumns">
+        pr.pr_no,
+        pr.pr_status,
+        pr.item_type,
+        pr.req_type,
+        pr.pr_name,
+        TO_CHAR(pr.due_date, 'YYYY-MM-DD')                    AS due_date,
+        COALESCE(TO_CHAR(pr.contract_start, 'YYYY-MM-DD'), '') AS contract_start,
+        COALESCE(TO_CHAR(pr.contract_end, 'YYYY-MM-DD'), '')   AS contract_end,
+        pr.in_out,
+        pr.req_dept,
+        pr.requester_name                                     AS requester,
+        TO_CHAR(pr.req_date, 'YYYY-MM-DD')                    AS req_date,
+        pr.buyer,
+        COALESCE(TO_CHAR(pr.receipt_date, 'YYYY-MM-DD'), '')   AS receipt_date,
+        pr.approval_status
+    </sql>
+
+    <!-- 파라미터가 record 하나(PurchaseRequestQuery)면 그 필드 이름을 바로 쓴다 -->
+    <select id="search" resultType="com.reactstart.purchase.request.PurchaseRequest">
+        SELECT <include refid="listColumns"/>
+          FROM purchase_request pr
+        <where>
+            pr.req_date BETWEEN #{reqDateFrom} AND #{reqDateTo}
+            <if test="company != null">        AND pr.company = #{company}</if>
+            <if test="prStatus != null">       AND pr.pr_status = #{prStatus}</if>
+            <if test="itemType != null">       AND pr.item_type = #{itemType}</if>
+            <if test="reqType != null">        AND pr.req_type = #{reqType}</if>
+            <if test="approvalStatus != null"> AND pr.approval_status = #{approvalStatus}</if>
+            <if test="requesterLike != null">  AND pr.requester_name ILIKE #{requesterLike}</if>
+            <if test="reqDeptLike != null">    AND pr.req_dept ILIKE #{reqDeptLike}</if>
+            <if test="buyerLike != null">      AND pr.buyer ILIKE #{buyerLike}</if>
+            <if test="prNoLike != null">       AND pr.pr_no ILIKE #{prNoLike}</if>
+            <if test="prNameLike != null">     AND pr.pr_name ILIKE #{prNameLike}</if>
+            <if test="itemNameLike != null">
+                AND EXISTS (SELECT 1
+                              FROM purchase_request_item i
+                             WHERE i.pr_no = pr.pr_no
+                               AND i.item_name ILIKE #{itemNameLike})
+            </if>
+        </where>
+         ORDER BY pr.req_date DESC, pr.pr_no DESC
+    </select>
+
+    <sql id="detailColumns">
+        <include refid="listColumns"/>,
+        pr.requester_id,
+        pr.company,
+        pr.contract_type,
+        pr.currency,
+        pr.budget,
+        pr.approval_no,
+        pr.remark
+    </sql>
+
+    <select id="findDetail" resultType="com.reactstart.purchase.request.PurchaseRequestDetail">
+        SELECT <include refid="detailColumns"/>
+          FROM purchase_request pr
+         WHERE pr.pr_no = #{prNo}
+    </select>
+
+    <select id="findDetailForUpdate" resultType="com.reactstart.purchase.request.PurchaseRequestDetail">
+        SELECT <include refid="detailColumns"/>
+          FROM purchase_request pr
+         WHERE pr.pr_no = #{prNo}
+           FOR UPDATE
+    </select>
+
+    <select id="findItems" resultType="com.reactstart.purchase.request.PurchaseRequestItem">
+        SELECT seq, progress_status, item_code, item_name, spec, req_unit, order_unit,
+               min_order_qty, order_conv_qty, qty, delivery_place, model, remark
+          FROM purchase_request_item
+         WHERE pr_no = #{prNo}
+         ORDER BY seq
+    </select>
+
+    <insert id="insertRequest">
+        INSERT INTO purchase_request (
+            pr_no, pr_status, company, pr_name, item_type, contract_type, req_type, in_out, currency,
+            budget, due_date, contract_start, contract_end, requester_id, requester_name, req_dept,
+            req_date, approval_status, remark, created_by, updated_by
+        ) VALUES (
+            #{prNo}, #{prStatus}, #{company}, #{prName}, #{itemType}, #{contractType}, #{reqType}, #{inOut}, #{currency},
+            #{budget}, #{dueDate}, #{contractStart}, #{contractEnd}, #{requesterId}, #{requesterName}, #{reqDept},
+            #{reqDate}, 'NONE', #{remark}, #{userId}, #{userId}
+        )
+    </insert>
+
+    <update id="updateRequest">
+        UPDATE purchase_request
+           SET pr_status      = #{prStatus},
+               pr_name        = #{prName},
+               item_type      = #{itemType},
+               contract_type  = #{contractType},
+               req_type       = #{reqType},
+               in_out         = #{inOut},
+               currency       = #{currency},
+               budget         = #{budget},
+               due_date       = #{dueDate},
+               contract_start = #{contractStart},
+               contract_end   = #{contractEnd},
+               req_date       = #{reqDate},
+               remark         = #{remark},
+               updated_at     = now(),
+               updated_by     = #{userId}
+         WHERE pr_no = #{prNo}
+    </update>
+
+    <delete id="deleteItems">
+        DELETE FROM purchase_request_item WHERE pr_no = #{prNo}
+    </delete>
+
+    <!-- collection="items": 메서드 파라미터 이름, item="it": 반복 중인 한 건 → #{it.필드} -->
+    <insert id="insertItems">
+        INSERT INTO purchase_request_item (
+            pr_no, seq, progress_status, item_code, item_name, spec, req_unit, order_unit,
+            min_order_qty, order_conv_qty, qty, delivery_place, model, remark
+        ) VALUES
+        <foreach collection="items" item="it" separator=",">
+            (#{prNo}, #{it.seq}, #{it.progressStatus}, #{it.itemCode}, #{it.itemName}, #{it.spec}, #{it.reqUnit},
+             #{it.orderUnit}, #{it.minOrderQty}, #{it.orderConvQty}, #{it.qty}, #{it.deliveryPlace}, #{it.model},
+             #{it.remark})
+        </foreach>
+    </insert>
+
+</mapper>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 품목 마스터 SQL. 동적 SQL(<if>)은 mapper/code/CodeMapper.xml 참고 -->
+<mapper namespace="com.reactstart.master.item.ItemMapper">
+
+    <select id="search" resultType="com.reactstart.master.item.Item">
+        SELECT item_code, item_name, spec, req_unit, order_unit, min_order_qty, order_conv_qty
+          FROM item
+         WHERE use_yn = 'Y'
+        <if test="itemCodeLike != null">
+           AND item_code ILIKE #{itemCodeLike}
+        </if>
+        <if test="itemNameLike != null">
+           AND item_name ILIKE #{itemNameLike}
+        </if>
+         ORDER BY item_code
+    </select>
+
+</mapper>

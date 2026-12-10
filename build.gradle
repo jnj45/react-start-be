@@ -1,0 +1,74 @@
+/*
+ * Gradle 빌드 설정 (Groovy DSL)
+ *
+ * [핵심 개념]
+ * - plugins: 빌드 기능 확장. org.springframework.boot 플러그인이 bootRun(실행)·bootJar(실행 jar 생성) 작업을 추가한다.
+ * - io.spring.dependency-management: Spring Boot가 검증한 라이브러리 버전 목록(BOM)을 적용한다.
+ *   → Spring 계열 의존성은 버전을 적지 않는다. Spring Boot가 관리하지 않는 라이브러리(MyBatis)만 버전을 고정한다.
+ * - 의존성 구성(configuration)
+ *     implementation        : 컴파일·실행 모두 필요
+ *     runtimeOnly           : 실행 때만 필요 (JDBC 드라이버)
+ *     developmentOnly       : bootRun 개발 실행 때만 (devtools: 코드 변경 시 자동 재시작). 운영 jar에는 빠짐
+ *     annotationProcessor   : 컴파일 중 코드 생성기 (설정 메타데이터 → application.yml 자동완성)
+ *     testImplementation    : 테스트 코드에서만
+ * - 버전 변경 시 Spring Boot·MyBatis 호환성을 함께 확인한다 (CLAUDE.md "기술 스택").
+ */
+plugins {
+	id 'java'
+	id 'org.springframework.boot' version '4.2.0'
+	id 'io.spring.dependency-management' version '1.1.7'
+}
+
+group = 'com.reactstart'
+version = '0.0.1-SNAPSHOT'
+description = 'react-start backend'
+
+java {
+	// toolchain: 이 PC에 설치된 JDK와 관계없이 Java 25로 컴파일·실행한다.
+	// 없으면 settings.gradle의 foojay 플러그인이 자동으로 내려받는다.
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(25)
+	}
+}
+
+repositories {
+	mavenCentral()
+}
+
+ext {
+	// Spring Boot BOM이 관리하지 않으므로 직접 고정 (mybatis-spring-boot-starter 4.1.x = Spring Boot 4.x용)
+	mybatisStarterVersion = '4.1.0'
+}
+
+dependencies {
+	// 웹 API (Spring MVC + 내장 Tomcat + JSON 변환용 Jackson)
+	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+	implementation 'org.springframework.boot:spring-boot-starter-validation'
+	// 보안: 인증·인가 필터 + JWT 발급/검증 (OAuth2 Resource Server의 JWT 기능 사용)
+	implementation 'org.springframework.boot:spring-boot-starter-security'
+	implementation 'org.springframework.boot:spring-boot-starter-security-oauth2-resource-server'
+	// DB: MyBatis(SQL 매퍼) + PostgreSQL 드라이버 + Flyway(테이블 생성·변경 이력 관리)
+	implementation "org.mybatis.spring.boot:mybatis-spring-boot-starter:${mybatisStarterVersion}"
+	implementation 'org.springframework.boot:spring-boot-starter-flyway'
+	implementation 'org.flywaydb:flyway-database-postgresql'
+	runtimeOnly 'org.postgresql:postgresql'
+	// 운영 상태 확인 (/api/actuator/health)
+	implementation 'org.springframework.boot:spring-boot-starter-actuator'
+
+	developmentOnly 'org.springframework.boot:spring-boot-devtools'
+	annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'
+
+	testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
+	testImplementation 'org.springframework.boot:spring-boot-starter-security-test'
+	testImplementation "org.mybatis.spring.boot:mybatis-spring-boot-starter-test:${mybatisStarterVersion}"
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.withType(JavaCompile).configureEach {
+	// 한글 주석·문자열이 Windows 기본 인코딩(MS949)으로 깨지지 않게 고정
+	options.encoding = 'UTF-8'
+}
+
+tasks.named('test') {
+	useJUnitPlatform()
+}

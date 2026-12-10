@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.reactstart.common.docno.DocNoMapper">
+
+    <!--
+        INSERT ... ON CONFLICT DO UPDATE (PostgreSQL upsert): 행이 없으면 1로 만들고, 있으면 1 증가.
+        RETURNING 으로 바뀐 값을 바로 돌려받으므로 결과가 있는 <select>로 선언한다.
+        flushCache="true": 실행할 때마다 MyBatis 캐시를 쓰지 않고 항상 DB에서 새로 실행
+    -->
+    <select id="nextSeq" resultType="int" flushCache="true" useCache="false">
+        INSERT INTO doc_no_seq (doc_type, yyyymm, last_seq)
+        VALUES (#{docType}, #{yyyymm}, 1)
+        ON CONFLICT (doc_type, yyyymm)
+        DO UPDATE SET last_seq = doc_no_seq.last_seq + 1
+        RETURNING last_seq
+    </select>
+
+</mapper>

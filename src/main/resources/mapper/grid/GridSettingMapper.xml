@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    그리드 개인화 SQL. XML 매퍼 작성법은 mapper/auth/AuthMapper.xml 상단 참고
+    layout은 JSONB 컬럼 → 자바와는 문자열로 주고받고 SQL에서 변환한다 (layout::text, CAST(... AS JSONB))
+-->
+<mapper namespace="com.reactstart.grid.GridSettingMapper">
+
+    <select id="findLayout" resultType="string">
+        SELECT layout::text
+          FROM grid_setting
+         WHERE user_id = #{userId}
+           AND grid_id = #{gridId}
+    </select>
+
+    <insert id="upsertLayout">
+        INSERT INTO grid_setting (user_id, grid_id, layout, updated_at)
+        VALUES (#{userId}, #{gridId}, CAST(#{layoutJson} AS JSONB), now())
+        ON CONFLICT (user_id, grid_id)
+        DO UPDATE SET layout     = EXCLUDED.layout,
+                      updated_at = now()
+    </insert>
+
+    <delete id="deleteLayout">
+        DELETE FROM grid_setting
+         WHERE user_id = #{userId}
+           AND grid_id = #{gridId}
+    </delete>
+
+</mapper>

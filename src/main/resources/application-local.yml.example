@@ -1,0 +1,22 @@
+# =====================================================================
+# 로컬 개발 설정 예시. 이 파일을 복사해 application-local.yml 을 만들고 값을 채운다.
+# application-local.yml 은 비밀값이 들어가므로 커밋하지 않는다 (.gitignore).
+# =====================================================================
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/react-start
+    username: postgres
+    password: <도커 PostgreSQL 비밀번호>
+  flyway:
+    # 로컬에서는 샘플데이터(db/sample)도 함께 넣는다
+    locations: classpath:db/migration,classpath:db/sample
+
+app:
+  jwt:
+    # 생성 예) PowerShell: [Convert]::ToBase64String((1..32 | % { Get-Random -Max 256 }))
+    secret: <Base64 32바이트 이상 임의값>
+
+logging:
+  level:
+    # MyBatis 매퍼 로그를 DEBUG로 → 실행되는 SQL과 파라미터가 콘솔에 출력된다
+    com.reactstart: debug

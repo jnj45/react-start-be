@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 첨부파일 SQL. XML 매퍼 작성법은 mapper/auth/AuthMapper.xml 상단 참고 -->
+<mapper namespace="com.reactstart.common.file.AttachFileMapper">
+
+    <select id="findByRef" resultType="com.reactstart.common.file.Attachment">
+        SELECT file_id,
+               file_name,
+               file_size AS size
+          FROM attach_file
+         WHERE ref_type = #{refType}
+           AND ref_id = #{refId}
+         ORDER BY sort_order, file_id
+    </select>
+
+</mapper>

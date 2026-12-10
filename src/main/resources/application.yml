@@ -1,0 +1,64 @@
+# =====================================================================
+# 공통 설정 (모든 환경). 환경별 값은 application-<프로필>.yml 이나 환경변수로 덮어쓴다.
+#   ${이름:기본값} → 환경변수(또는 다른 설정) "이름"이 있으면 그 값, 없으면 기본값
+#   비밀값(DB 비밀번호, JWT 키)은 이 파일에 쓰지 않는다 → 로컬은 application-local.yml(커밋 금지), 운영은 환경변수
+# =====================================================================
+spring:
+  application:
+    name: react-start-be
+  profiles:
+    # 실행 시 프로필을 지정하지 않으면 local (운영은 SPRING_PROFILES_ACTIVE=prod 처럼 지정)
+    default: local
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/react-start}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:}
+  flyway:
+    # 서버 시작 시 db/migration 의 SQL을 버전 순서대로 실행 (이미 실행한 것은 건너뜀)
+    locations: classpath:db/migration
+  threads:
+    virtual:
+      # 요청마다 가상 스레드 사용 (Java 21+). DB 대기 같은 I/O가 많은 업무 시스템에서 처리량이 좋아진다
+      enabled: true
+
+server:
+  port: 8080
+  servlet:
+    # 프론트의 VITE_API_BASE_URL(/api)과 맞춘다 → 컨트롤러는 /auth/login 처럼 /api 없이 매핑
+    context-path: /api
+
+mybatis:
+  # SQL은 XML 매퍼에 작성 (resources/mapper/<모듈>/<이름>Mapper.xml)
+  mapper-locations: classpath:mapper/**/*.xml
+  configuration:
+    # DB 컬럼 pr_no ↔ 자바 필드 prNo 자동 매핑
+    map-underscore-to-camel-case: true
+    # 조회 결과를 record(생성자)에 "이름으로" 매핑 (컬럼 순서와 무관). -parameters 컴파일 옵션 필요(Spring Boot가 자동 설정)
+    arg-name-based-constructor-auto-mapping: true
+    default-statement-timeout: 30
+    jdbc-type-for-null: NULL
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+# ---------------------------------------------------------------------
+# 애플리케이션 설정 (자바에서는 @ConfigurationProperties 레코드로 읽는다: JwtProperties, OtpProperties)
+# ---------------------------------------------------------------------
+app:
+  jwt:
+    # HMAC-SHA256 서명 키 (Base64, 32바이트 이상). 반드시 환경변수/로컬 설정으로 주입
+    secret: ${JWT_SECRET:}
+    issuer: react-start
+    # 액세스 토큰 유효시간. 만료되면 프론트가 401을 받고 로그인 화면으로 이동한다 (갱신 토큰 없음)
+    expiration: 8h
+  otp:
+    # OTP 앱에 표시되는 서비스 이름
+    issuer: EC-PRO
+    # 비밀번호 통과 후 6자리 입력까지 허용 시간·횟수
+    challenge-ttl: 5m
+    max-attempts: 5
+    # "30일간 OTP 생략" 신뢰 기기 유효기간
+    trusted-device-ttl: 30d
