@@ -13,7 +13,7 @@
            AND grid_id = #{gridId}
     </select>
 
-    <insert id="upsertLayout">
+    <insert id="saveLayout">
         INSERT INTO grid_setting (user_id, grid_id, layout, updated_at)
         VALUES (#{userId}, #{gridId}, CAST(#{layoutJson} AS JSONB), now())
         ON CONFLICT (user_id, grid_id)

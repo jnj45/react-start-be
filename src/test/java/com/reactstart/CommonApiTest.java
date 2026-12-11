@@ -76,7 +76,7 @@ class CommonApiTest extends ApiTestSupport {
 	}
 
 	@Test
-	void 품목검색은_부분일치_대소문자무시() throws Exception {
+	void 품목검색_부분일치와_대소문자_무시() throws Exception {
 		String token = bearer("user1");
 		mockMvc.perform(get("/items").param("itemName", "모니터").header(HttpHeaders.AUTHORIZATION, token))
 				.andExpect(status().isOk())

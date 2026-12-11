@@ -3,7 +3,7 @@
 <!-- 메뉴·즐겨찾기 SQL. XML 매퍼 작성법은 mapper/auth/AuthMapper.xml 상단 참고 -->
 <mapper namespace="com.reactstart.menu.MenuMapper">
 
-    <select id="findAllMenus" resultType="com.reactstart.menu.MenuRow">
+    <select id="findMenus" resultType="com.reactstart.menu.MenuRecord">
         SELECT menu_id, parent_id, menu_name, path, admin_only
           FROM menu
          WHERE use_yn = 'Y'

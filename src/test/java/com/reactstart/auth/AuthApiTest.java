@@ -22,7 +22,7 @@ class AuthApiTest extends ApiTestSupport {
 	private JdbcTemplate jdbcTemplate;
 
 	@Test
-	void 비밀번호가_틀리면_401_메시지() throws Exception {
+	void 비밀번호_오류_시_401_메시지() throws Exception {
 		mockMvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON)
 						.content("{\"userId\":\"user1\",\"password\":\"wrong\"}"))
 				.andExpect(status().isUnauthorized())
@@ -30,14 +30,14 @@ class AuthApiTest extends ApiTestSupport {
 	}
 
 	@Test
-	void 토큰_없이_호출하면_401_JSON() throws Exception {
+	void 토큰_없는_호출의_401_JSON_응답() throws Exception {
 		mockMvc.perform(get("/menus"))
 				.andExpect(status().isUnauthorized())
 				.andExpect(jsonPath("$.message").value("인증이 만료되었습니다."));
 	}
 
 	@Test
-	void 일반사용자는_시스템관리_메뉴가_없다() throws Exception {
+	void 일반사용자_시스템관리_메뉴_미노출() throws Exception {
 		String token = bearer("user1");
 		mockMvc.perform(get("/auth/me").header(HttpHeaders.AUTHORIZATION, token))
 				.andExpect(status().isOk())
@@ -51,7 +51,7 @@ class AuthApiTest extends ApiTestSupport {
 	}
 
 	@Test
-	void 관리자는_QR_등록_후_OTP로_로그인하고_시스템관리_메뉴를_본다() throws Exception {
+	void 관리자_QR_등록_후_OTP_로그인과_시스템관리_메뉴_조회() throws Exception {
 		// 이 테스트 안에서만 OTP 미등록 상태로 만든다 (끝나면 롤백)
 		jdbcTemplate.update("DELETE FROM user_otp WHERE user_id = 'admin'");
 		jdbcTemplate.update("DELETE FROM trusted_device WHERE user_id = 'admin'");

@@ -1,0 +1,10 @@
+# =====================================================================
+# 운영 설정 (SPRING_PROFILES_ACTIVE=prod 일 때 application.yml 위에 덮어쓴다)
+# 비밀값(DB 비밀번호, JWT 키)은 이 파일에 쓰지 않고 환경변수로 넣는다 (application.yml 상단 참고)
+# =====================================================================
+springdoc:
+  # 운영에서는 API 문서를 노출하지 않는다 (API 목록·필드 구조가 외부에 보이지 않게)
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false

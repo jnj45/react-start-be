@@ -8,7 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import com.reactstart.common.docno.DocNoGenerator;
 import com.reactstart.common.error.ApiException;
-import com.reactstart.common.file.AttachFileMapper;
+import com.reactstart.common.file.AttachmentMapper;
 import com.reactstart.common.file.Attachment;
 import com.reactstart.common.security.LoginUser;
 import com.reactstart.purchase.request.PurchaseRequestSaveRequest.SaveAction;
@@ -36,17 +36,17 @@ public class PurchaseRequestService {
 	private static final String UNIT_PRICE = "UNIT_PRICE";
 	private static final String STATUS_DRAFT = "DRAFT";
 	private static final int PR_NAME_MAX = 200;
-	private static final int REMARK_MAX_BYTES = 1000;
+	private static final int REMARK_BYTES_MAX = 1000;
 
 	private final PurchaseRequestMapper purchaseRequestMapper;
-	private final AttachFileMapper attachFileMapper;
+	private final AttachmentMapper attachmentMapper;
 	private final DocNoGenerator docNoGenerator;
 	private final Clock clock;
 
-	public PurchaseRequestService(PurchaseRequestMapper purchaseRequestMapper, AttachFileMapper attachFileMapper,
+	public PurchaseRequestService(PurchaseRequestMapper purchaseRequestMapper, AttachmentMapper attachmentMapper,
 			DocNoGenerator docNoGenerator, Clock clock) {
 		this.purchaseRequestMapper = purchaseRequestMapper;
-		this.attachFileMapper = attachFileMapper;
+		this.attachmentMapper = attachmentMapper;
 		this.docNoGenerator = docNoGenerator;
 		this.clock = clock;
 	}
@@ -66,16 +66,16 @@ public class PurchaseRequestService {
 		return purchaseRequestMapper.search(PurchaseRequestQuery.of(search, from, to));
 	}
 
-	public PurchaseRequestDetailResponse detail(String prNo) {
+	public PurchaseRequestDetailResponse findDetail(String prNo) {
 		PurchaseRequestDetail detail = purchaseRequestMapper.findDetail(prNo);
 		if (detail == null) {
 			throw ApiException.notFound("구매요청을 찾을 수 없습니다.");
 		}
-		List<Attachment> attachments = attachFileMapper.findByRef(Attachment.REF_PURCHASE_REQUEST, prNo);
+		List<Attachment> attachments = attachmentMapper.findAttachments(Attachment.REF_PURCHASE_REQUEST, prNo);
 		return new PurchaseRequestDetailResponse(detail, attachments);
 	}
 
-	public List<PurchaseRequestItem> items(String prNo) {
+	public List<PurchaseRequestItem> findItems(String prNo) {
 		return purchaseRequestMapper.findItems(prNo);
 	}
 
@@ -149,7 +149,7 @@ public class PurchaseRequestService {
 				throw ApiException.badRequest("계약 시작일은 종료일 이전이거나 같아야 합니다.");
 			}
 		}
-		if (r.remark() != null && byteLength(r.remark()) > REMARK_MAX_BYTES) {
+		if (r.remark() != null && byteLength(r.remark()) > REMARK_BYTES_MAX) {
 			throw ApiException.badRequest("비고는 1,000 Byte 이내로 입력하세요.");
 		}
 		if (r.items() == null || r.items().isEmpty()) {

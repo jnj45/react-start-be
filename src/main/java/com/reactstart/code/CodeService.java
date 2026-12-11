@@ -15,8 +15,8 @@ public class CodeService {
 		this.codeMapper = codeMapper;
 	}
 
-	public List<CodeItem> codes(String groupCode, String useYn) {
-		if (!codeMapper.existsGroup(groupCode)) {
+	public List<CodeItem> findCodes(String groupCode, String useYn) {
+		if (!codeMapper.hasCodeGroup(groupCode)) {
 			throw ApiException.notFound("없는 코드그룹입니다: " + groupCode);
 		}
 		return codeMapper.findCodes(groupCode, SqlSearch.exact(useYn));

@@ -2,7 +2,7 @@ package com.reactstart.common.docno;
 
 import org.apache.ibatis.annotations.Mapper;
 
-/** 문서번호 채번 매퍼 (SQL: resources/mapper/common/DocNoMapper.xml) */
+/** 문서번호 채번 매퍼 (SQL: resources/mapper/common/docno/DocNoMapper.xml) */
 @Mapper
 public interface DocNoMapper {
 

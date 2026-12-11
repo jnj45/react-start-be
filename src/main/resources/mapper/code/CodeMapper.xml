@@ -3,7 +3,7 @@
 <!-- 공통코드 SQL. XML 매퍼 작성법은 mapper/auth/AuthMapper.xml 상단 참고 -->
 <mapper namespace="com.reactstart.code.CodeMapper">
 
-    <select id="existsGroup" resultType="boolean">
+    <select id="hasCodeGroup" resultType="boolean">
         SELECT EXISTS (SELECT 1 FROM code_group WHERE group_code = #{groupCode})
     </select>
 

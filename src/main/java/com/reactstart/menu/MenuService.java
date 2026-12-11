@@ -26,11 +26,11 @@ public class MenuService {
 		this.menuMapper = menuMapper;
 	}
 
-	public List<MenuNode> menusFor(LoginUser user) {
-		List<MenuRow> rows = menuMapper.findAllMenus();
+	public List<MenuNode> findMenus(LoginUser user) {
+		List<MenuRecord> rows = menuMapper.findMenus();
 		// 부모ID → 자식 목록. LinkedHashMap/ArrayList는 넣은 순서(=정렬순서)를 유지한다
-		Map<String, List<MenuRow>> childrenOf = new LinkedHashMap<>();
-		for (MenuRow row : rows) {
+		Map<String, List<MenuRecord>> childrenOf = new LinkedHashMap<>();
+		for (MenuRecord row : rows) {
 			// computeIfAbsent: 키가 없으면 새 리스트를 만들어 넣고, 그 리스트를 돌려준다
 			childrenOf.computeIfAbsent(row.parentId(), key -> new ArrayList<>()).add(row);
 		}
@@ -38,9 +38,9 @@ public class MenuService {
 	}
 
 	/** 재귀: parentId의 자식들을 노드로 만들고, 각 자식의 자식도 같은 방식으로 만든다 */
-	private List<MenuNode> buildTree(Map<String, List<MenuRow>> childrenOf, String parentId, boolean admin) {
+	private List<MenuNode> buildTree(Map<String, List<MenuRecord>> childrenOf, String parentId, boolean admin) {
 		List<MenuNode> nodes = new ArrayList<>();
-		for (MenuRow row : childrenOf.getOrDefault(parentId, List.of())) {
+		for (MenuRecord row : childrenOf.getOrDefault(parentId, List.of())) {
 			if (row.adminOnly() && !admin) {
 				continue;
 			}
@@ -56,13 +56,13 @@ public class MenuService {
 		return nodes;
 	}
 
-	public List<String> favorites(LoginUser user) {
+	public List<String> findFavorites(LoginUser user) {
 		return menuMapper.findFavorites(user.userId());
 	}
 
 	@Transactional
 	public void addFavorite(LoginUser user, String menuId) {
-		if (!screenIds(menusFor(user)).contains(menuId)) {
+		if (!screenIds(findMenus(user)).contains(menuId)) {
 			throw ApiException.notFound("즐겨찾기할 수 없는 메뉴입니다.");
 		}
 		menuMapper.insertFavorite(user.userId(), menuId);

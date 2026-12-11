@@ -27,7 +27,7 @@ class TotpTest {
 	}
 
 	@Test
-	void rfc6238_테스트값과_같은_코드를_만든다() {
+	void rfc6238_테스트값과_동일한_코드_생성() {
 		assertThat(RFC_SECRET).isEqualTo("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ");
 		// RFC 값은 8자리 → 앞 2자리를 뺀 6자리와 비교
 		assertThat(Totp.codeAt(RFC_SECRET, 59 / 30)).isEqualTo("287082");
@@ -37,7 +37,7 @@ class TotpTest {
 	}
 
 	@Test
-	void 앞뒤_30초까지_허용하고_사용한_step은_다시_쓸_수_없다() {
+	void 앞뒤_30초_허용과_사용한_step_재사용_차단() {
 		long now = 1234567890L;
 		long step = now / 30;
 		Totp totp = totpAt(now);
@@ -50,7 +50,7 @@ class TotpTest {
 	}
 
 	@Test
-	void 시계가_어긋난_코드는_차이를_알려준다() {
+	void 시계가_어긋난_코드의_시간차_안내() {
 		long now = 1234567890L;
 		long step = now / 30;
 		Totp totp = totpAt(now);
@@ -61,7 +61,7 @@ class TotpTest {
 	}
 
 	@Test
-	void 새_비밀키는_Base32_32자이고_otpauth_URL을_만든다() {
+	void 새_비밀키_Base32_32자와_otpauth_URL_생성() {
 		Totp totp = totpAt(0);
 		String secret = totp.generateSecret();
 

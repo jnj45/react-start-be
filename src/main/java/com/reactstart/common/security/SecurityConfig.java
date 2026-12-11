@@ -54,6 +54,8 @@ public class SecurityConfig {
 				.authorizeHttpRequests(auth -> auth
 						.requestMatchers(HttpMethod.POST, "/auth/login", "/auth/otp/verify", "/auth/logout").permitAll()
 						.requestMatchers("/actuator/health", "/actuator/health/**", "/error").permitAll()
+						// API 문서 (OpenApiConfig). 운영에서는 문서 자체를 끈다 (application-prod.yml)
+						.requestMatchers("/v3/api-docs", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**").permitAll()
 						// 관리자 전용 API가 생기면 예) .requestMatchers("/system/**").hasRole("ADMIN")
 						.anyRequest().authenticated())
 				// Bearer 토큰(JWT) 검증. 토큰의 role claim → 권한 ROLE_ADMIN / ROLE_USER

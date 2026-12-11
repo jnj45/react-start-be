@@ -4,14 +4,14 @@
  * [핵심 개념]
  * - plugins: 빌드 기능 확장. org.springframework.boot 플러그인이 bootRun(실행)·bootJar(실행 jar 생성) 작업을 추가한다.
  * - io.spring.dependency-management: Spring Boot가 검증한 라이브러리 버전 목록(BOM)을 적용한다.
- *   → Spring 계열 의존성은 버전을 적지 않는다. Spring Boot가 관리하지 않는 라이브러리(MyBatis)만 버전을 고정한다.
+ *   → Spring 계열 의존성은 버전을 적지 않는다. Spring Boot가 관리하지 않는 라이브러리(MyBatis, springdoc)만 버전을 고정한다.
  * - 의존성 구성(configuration)
  *     implementation        : 컴파일·실행 모두 필요
  *     runtimeOnly           : 실행 때만 필요 (JDBC 드라이버)
  *     developmentOnly       : bootRun 개발 실행 때만 (devtools: 코드 변경 시 자동 재시작). 운영 jar에는 빠짐
  *     annotationProcessor   : 컴파일 중 코드 생성기 (설정 메타데이터 → application.yml 자동완성)
  *     testImplementation    : 테스트 코드에서만
- * - 버전 변경 시 Spring Boot·MyBatis 호환성을 함께 확인한다 (CLAUDE.md "기술 스택").
+ * - 버전 변경 시 Spring Boot·MyBatis·springdoc 호환성을 함께 확인한다 (CLAUDE.md "기술 스택").
  */
 plugins {
 	id 'java'
@@ -38,6 +38,8 @@ repositories {
 ext {
 	// Spring Boot BOM이 관리하지 않으므로 직접 고정 (mybatis-spring-boot-starter 4.1.x = Spring Boot 4.x용)
 	mybatisStarterVersion = '4.1.0'
+	// API 문서(OpenAPI + Swagger UI). springdoc 3.2.x = Spring Boot 4.2용 → Boot 버전을 올릴 때 함께 확인
+	springdocVersion = '3.2.1'
 }
 
 dependencies {
@@ -54,6 +56,8 @@ dependencies {
 	runtimeOnly 'org.postgresql:postgresql'
 	// 운영 상태 확인 (/api/actuator/health)
 	implementation 'org.springframework.boot:spring-boot-starter-actuator'
+	// API 문서: 컨트롤러·record를 읽어 OpenAPI 명세(/api/v3/api-docs)와 Swagger UI(/api/swagger-ui.html)를 만든다
+	implementation "org.springdoc:springdoc-openapi-starter-webmvc-ui:${springdocVersion}"
 
 	developmentOnly 'org.springframework.boot:spring-boot-devtools'
 	annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'

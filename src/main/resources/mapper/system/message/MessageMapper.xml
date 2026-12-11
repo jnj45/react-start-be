@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    메시지 SQL. XML 매퍼 기본은 mapper/auth/AuthMapper.xml, <where>·<foreach>는 mapper/purchase/request/PurchaseRequestMapper.xml 참고
+
+    [이 파일에서 처음 쓰는 문법]
+    - <foreach open="(" separator="," close=")">: 리스트를 (1, 2, 3) 형태로 펼친다 → IN / NOT IN 조건
+    - TIMESTAMPTZ AT TIME ZONE '지역': 그 지역 시각(시간대 없는 값)으로 바꾼다 → TO_CHAR로 화면 형식 문자열을 만든다
+-->
+<mapper namespace="com.reactstart.system.message.MessageMapper">
+
+    <select id="search" resultType="com.reactstart.system.message.Message">
+        SELECT message_id,
+               message_code,
+               message_lang,
+               message_content,
+               use_yn,
+               TO_CHAR(created_at AT TIME ZONE 'Asia/Seoul', 'YYYY-MM-DD HH24:MI:SS') AS created_at,
+               created_by,
+               TO_CHAR(updated_at AT TIME ZONE 'Asia/Seoul', 'YYYY-MM-DD HH24:MI:SS') AS updated_at,
+               updated_by
+          FROM message
+        <where>
+            <if test="messageCodeLike != null">    AND message_code ILIKE #{messageCodeLike}</if>
+            <if test="messageContentLike != null"> AND message_content ILIKE #{messageContentLike}</if>
+        </where>
+         ORDER BY message_code, message_lang
+    </select>
+
+    <select id="findUsedMessages" resultType="com.reactstart.system.message.MessageCacheRecord">
+        SELECT message_code, message_lang, message_content
+          FROM message
+         WHERE use_yn = 'Y'
+    </select>
+
+    <select id="hasMessageId" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM message WHERE message_id = #{messageId})
+    </select>
+
+    <select id="hasMessage" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1
+              FROM message
+             WHERE message_code = #{messageCode}
+               AND message_lang = #{messageLang}
+            <if test="excludeIds != null and excludeIds.size() > 0">
+               AND message_id NOT IN
+                <foreach collection="excludeIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+            </if>
+        )
+    </select>
+
+    <!-- message_id는 IDENTITY 컬럼이라 적지 않는다 (DB가 일련번호를 넣음) -->
+    <insert id="insertMessages">
+        INSERT INTO message (message_code, message_lang, message_content, use_yn, created_by, updated_by)
+        VALUES
+        <foreach collection="messages" item="m" separator=",">
+            (#{m.messageCode}, #{m.messageLang}, #{m.messageContent}, #{m.useYn}, #{m.userId}, #{m.userId})
+        </foreach>
+    </insert>
+
+    <update id="updateMessage">
+        UPDATE message
+           SET message_code    = #{messageCode},
+               message_lang    = #{messageLang},
+               message_content = #{messageContent},
+               use_yn          = #{useYn},
+               updated_at      = now(),
+               updated_by      = #{userId}
+         WHERE message_id = #{messageId}
+    </update>
+
+</mapper>

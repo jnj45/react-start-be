@@ -8,7 +8,7 @@ import org.apache.ibatis.annotations.Mapper;
 public interface MenuMapper {
 
 	/** 사용 중인 전체 메뉴 (같은 부모 안에서 정렬순서대로) */
-	List<MenuRow> findAllMenus();
+	List<MenuRecord> findMenus();
 
 	/** 즐겨찾기 menuId (등록한 순서대로) */
 	List<String> findFavorites(String userId);

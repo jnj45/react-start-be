@@ -5,6 +5,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import com.reactstart.common.security.JwtTokenProvider;
+import com.reactstart.common.security.LoginUser;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -27,6 +29,17 @@ public abstract class ApiTestSupport {
 
 	@Autowired
 	protected MockMvc mockMvc;
+
+	@Autowired
+	private JwtTokenProvider jwtTokenProvider;
+
+	/**
+	 * 관리자(admin) "Bearer 토큰" 헤더 값. admin은 구글 OTP를 써서 로그인 API로는 토큰을 받을 수 없으므로
+	 * 서버의 토큰 발급기(JwtTokenProvider)로 직접 발급한다 (샘플 계정 admin과 같은 정보).
+	 */
+	protected String adminBearer() {
+		return "Bearer " + jwtTokenProvider.issue(new LoginUser("admin", "관리자", "정보시스템팀", "ADMIN"));
+	}
 
 	/** OTP를 쓰지 않는 계정으로 로그인해 "Bearer 토큰" 헤더 값을 돌려준다 */
 	protected String bearer(String userId) throws Exception {

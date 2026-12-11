@@ -18,17 +18,13 @@ React 프론트(`react-start`)용 백엔드 API 서버 — Spring Boot 4.2 / Jav
    server: { proxy: { '/api': 'http://localhost:8080' } },
    ```
 
-## API 목록
-| 메서드 | 경로 (/api 뒤) | 설명 |
-|---|---|---|
-| POST | /auth/login, /auth/otp/verify | 로그인, OTP 2차 인증 (공개) |
-| GET / POST | /auth/me, /auth/logout | 현재 사용자, 로그아웃 |
-| GET | /menus | 권한별 메뉴 트리 |
-| GET / PUT / DELETE | /favorites, /favorites/{menuId} | 즐겨찾기 |
-| GET | /codes/{groupCode}?useYn=Y | 공통코드 |
-| GET / PUT / DELETE | /grid-settings/{gridId} | 그리드 개인화 |
-| GET | /items?itemCode=&itemName= | 품목검색 |
-| GET / POST / PUT | /purchase-requests[/{prNo}[/items]] | 구매요청 목록·상세·품목·등록·수정 |
+## API 문서 (API 명세의 기준)
+서버를 실행한 뒤
+- **Swagger UI**: http://localhost:8080/api/swagger-ui.html — API 목록·요청/응답 필드 설명, *Try it out*으로 바로 호출
+  1. `인증 › POST /auth/login`을 `{"userId":"user1","password":"1111"}`로 실행
+  2. 응답의 `accessToken`을 오른쪽 위 **Authorize**에 붙여넣기 → 다른 API 호출
+- **OpenAPI 명세 JSON**: http://localhost:8080/api/v3/api-docs — 프론트 타입·호출 코드 생성 도구(orval 등)의 입력
+- 운영(`prod` 프로필)에서는 문서가 꺼진다 (`application-prod.yml`)
 
 ## DB 초기화 (샘플데이터 처음 상태로)
 샘플 구매요청의 요청일자는 처음 실행한 날 기준이다. 다시 만들려면 스키마를 비우고 서버를 재시작한다.

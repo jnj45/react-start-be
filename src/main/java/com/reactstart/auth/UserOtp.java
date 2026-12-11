@@ -9,7 +9,7 @@ package com.reactstart.auth;
  */
 public record UserOtp(String userId, String secret, long lastStep, String pendingSecret) {
 
-	public boolean registered() {
+	public boolean isRegistered() {
 		return secret != null;
 	}
 }

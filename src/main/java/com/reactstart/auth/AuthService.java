@@ -73,7 +73,7 @@ public class AuthService {
 		// 로그인할 때마다 새 키를 만들면, 앞서 스캔한 앱 항목과 화면의 QR이 달라져 인증번호가 계속 틀리게 된다.
 		UserOtp userOtp = authMapper.findUserOtp(user.userId());
 		String setupSecret = null;
-		if (userOtp == null || !userOtp.registered()) {
+		if (userOtp == null || !userOtp.isRegistered()) {
 			setupSecret = userOtp != null && userOtp.pendingSecret() != null ? userOtp.pendingSecret() : totp.generateSecret();
 			authMapper.savePendingSecret(user.userId(), setupSecret);
 		}
@@ -125,7 +125,7 @@ public class AuthService {
 	}
 
 	/** GET /auth/me: 토큰의 사용자를 DB에서 다시 확인 (그 사이 사용 중지됐으면 401) */
-	public AuthUser me(String userId) {
+	public AuthUser findMe(String userId) {
 		UserAccount user = authMapper.findUser(userId);
 		if (user == null) {
 			throw ApiException.unauthorized("인증이 만료되었습니다.");

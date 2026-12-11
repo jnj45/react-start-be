@@ -7,7 +7,7 @@ import org.apache.ibatis.annotations.Mapper;
 @Mapper
 public interface CodeMapper {
 
-	boolean existsGroup(String groupCode);
+	boolean hasCodeGroup(String groupCode);
 
 	/** @param useYn null이면 전체, 'Y'면 사용 중인 코드만 */
 	List<CodeItem> findCodes(String groupCode, String useYn);

@@ -133,7 +133,7 @@ INSERT INTO purchase_request_item (pr_no, seq, progress_status, item_code, item_
 ON CONFLICT DO NOTHING;
 
 -- 첨부파일 (목록 표시용 정보만. 실제 파일 저장·다운로드는 아직 없음)
-INSERT INTO attach_file (file_id, ref_type, ref_id, file_name, file_size, sort_order) VALUES
+INSERT INTO attachment (file_id, ref_type, ref_id, file_name, file_size, sort_order) VALUES
     ('F0301', 'PURCHASE_REQUEST', 'PR2026120003', '경비용역_과업지시서.pdf', 482133, 1),
     ('F0401', 'PURCHASE_REQUEST', 'PR2026120004', '전기설비_설계도면.dwg', 3215870, 1),
     ('F0402', 'PURCHASE_REQUEST', 'PR2026120004', '공사내역서.xlsx', 88412, 2),
@@ -143,3 +143,38 @@ ON CONFLICT (file_id) DO NOTHING;
 -- 구매요청번호 채번: 샘플이 PR2026120001~0015를 쓰므로 2026년 12월은 16번부터 발급
 INSERT INTO doc_no_seq (doc_type, yyyymm, last_seq) VALUES ('PR', '202612', 15)
 ON CONFLICT DO NOTHING;
+
+-- 공통 메시지 (COM + 일련번호 4자리, ko·en). message_id는 DB가 자동으로 매긴다 (V5 IDENTITY)
+-- ON CONFLICT (컬럼들): 그 유니크 인덱스(ix_message_code_lang)와 겹치는 행은 건너뛴다
+INSERT INTO message (message_code, message_lang, message_content, created_by, updated_by) VALUES
+    ('COM0001', 'ko', '저장되었습니다.', 'admin', 'admin'),
+    ('COM0001', 'en', 'Saved successfully.', 'admin', 'admin'),
+    ('COM0002', 'ko', '등록되었습니다.', 'admin', 'admin'),
+    ('COM0002', 'en', 'Registered successfully.', 'admin', 'admin'),
+    ('COM0003', 'ko', '수정되었습니다.', 'admin', 'admin'),
+    ('COM0003', 'en', 'Updated successfully.', 'admin', 'admin'),
+    ('COM0004', 'ko', '삭제되었습니다.', 'admin', 'admin'),
+    ('COM0004', 'en', 'Deleted successfully.', 'admin', 'admin'),
+    ('COM0005', 'ko', '요청을 실패하였습니다.', 'admin', 'admin'),
+    ('COM0005', 'en', 'The request failed.', 'admin', 'admin'),
+    ('COM0006', 'ko', '{0}은(는) 필수값입니다.', 'admin', 'admin'),
+    ('COM0006', 'en', '{0} is required.', 'admin', 'admin'),
+    ('COM0007', 'ko', '{0}은(는) {1}자 이내로 입력하세요.', 'admin', 'admin'),
+    ('COM0007', 'en', '{0} must be {1} characters or less.', 'admin', 'admin'),
+    ('COM0008', 'ko', '저장하시겠습니까?', 'admin', 'admin'),
+    ('COM0008', 'en', 'Do you want to save?', 'admin', 'admin'),
+    ('COM0009', 'ko', '삭제하시겠습니까?', 'admin', 'admin'),
+    ('COM0009', 'en', 'Do you want to delete?', 'admin', 'admin'),
+    ('COM0010', 'ko', '조회된 데이터가 없습니다.', 'admin', 'admin'),
+    ('COM0010', 'en', 'No data found.', 'admin', 'admin'),
+    ('COM0011', 'ko', '변경된 내용이 없습니다.', 'admin', 'admin'),
+    ('COM0011', 'en', 'There are no changes.', 'admin', 'admin'),
+    ('COM0012', 'ko', '선택된 행이 없습니다.', 'admin', 'admin'),
+    ('COM0012', 'en', 'No rows are selected.', 'admin', 'admin'),
+    ('COM0013', 'ko', '{0}건이 저장되었습니다.', 'admin', 'admin'),
+    ('COM0013', 'en', '{0} record(s) saved.', 'admin', 'admin'),
+    ('COM0014', 'ko', '권한이 없습니다.', 'admin', 'admin'),
+    ('COM0014', 'en', 'You do not have permission.', 'admin', 'admin'),
+    ('COM0015', 'ko', '처리 중 오류가 발생했습니다. 잠시 후 다시 시도하세요.', 'admin', 'admin'),
+    ('COM0015', 'en', 'An error occurred. Please try again later.', 'admin', 'admin')
+ON CONFLICT (message_code, message_lang) DO NOTHING;

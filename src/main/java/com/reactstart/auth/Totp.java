@@ -28,7 +28,7 @@ public class Totp {
 	private static final int PERIOD_SEC = 30;
 	private static final int DIGITS = 6;
 	/** 시계 차이 진단 범위: ±20 step = ±10분 */
-	private static final int DRIFT_MAX_STEPS = 20;
+	private static final int DRIFT_STEPS_MAX = 20;
 
 	private final Clock clock;
 	private final SecureRandom random = new SecureRandom();
@@ -63,7 +63,7 @@ public class Totp {
 	public OptionalLong verify(String secret, String code, long lastUsedStep) {
 		long now = currentStep();
 		for (long step = now - 1; step <= now + 1; step++) {
-			if (step > lastUsedStep && matches(secret, step, code)) {
+			if (step > lastUsedStep && isMatch(secret, step, code)) {
 				return OptionalLong.of(step);
 			}
 		}
@@ -76,11 +76,11 @@ public class Totp {
 	 */
 	public OptionalInt findClockDriftSeconds(String secret, String code) {
 		long now = currentStep();
-		for (int d = 2; d <= DRIFT_MAX_STEPS; d++) {
-			if (matches(secret, now + d, code)) {
+		for (int d = 2; d <= DRIFT_STEPS_MAX; d++) {
+			if (isMatch(secret, now + d, code)) {
 				return OptionalInt.of(d * PERIOD_SEC);
 			}
-			if (matches(secret, now - d, code)) {
+			if (isMatch(secret, now - d, code)) {
 				return OptionalInt.of(-d * PERIOD_SEC);
 			}
 		}
@@ -92,7 +92,7 @@ public class Totp {
 	}
 
 	/** 비교 시간이 일치 여부와 무관하게 같도록 MessageDigest.isEqual 사용 (타이밍 공격 방지) */
-	private static boolean matches(String secret, long step, String code) {
+	private static boolean isMatch(String secret, long step, String code) {
 		byte[] expected = codeAt(secret, step).getBytes(StandardCharsets.US_ASCII);
 		return MessageDigest.isEqual(expected, code.getBytes(StandardCharsets.US_ASCII));
 	}

@@ -35,7 +35,7 @@ class PurchaseRequestApiTest extends ApiTestSupport {
 	}
 
 	@Test
-	void 상세에는_첨부파일이_포함되고_빈_날짜는_빈문자열() throws Exception {
+	void 상세의_첨부파일_포함과_빈_날짜의_빈문자열_변환() throws Exception {
 		String token = bearer("user1");
 		mockMvc.perform(get("/purchase-requests/PR2026120004").header(HttpHeaders.AUTHORIZATION, token))
 				.andExpect(status().isOk())
@@ -50,7 +50,7 @@ class PurchaseRequestApiTest extends ApiTestSupport {
 	}
 
 	@Test
-	void 등록하면_로그인_사용자로_저장되고_목록에_조회된다() throws Exception {
+	void 등록_시_로그인_사용자_저장과_목록_조회() throws Exception {
 		String token = bearer("user1");
 		String created = mockMvc.perform(post("/purchase-requests").header(HttpHeaders.AUTHORIZATION, token)
 						.contentType(MediaType.APPLICATION_JSON).content(saveBody("DRAFT", "테스트 구매요청", "2")))
@@ -89,7 +89,7 @@ class PurchaseRequestApiTest extends ApiTestSupport {
 	}
 
 	@Test
-	void 다른_사람의_작성중_건은_수정할_수_없고_필수값은_서버도_검증한다() throws Exception {
+	void 다른_사람_작성중_건의_수정_차단과_필수값_서버_검증() throws Exception {
 		String token = bearer("user1");
 		mockMvc.perform(put("/purchase-requests/PR2026120001").header(HttpHeaders.AUTHORIZATION, token)
 						.contentType(MediaType.APPLICATION_JSON).content(saveBody("DRAFT", "남의 건", "1")))

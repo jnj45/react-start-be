@@ -21,7 +21,7 @@ import tools.jackson.databind.node.ObjectNode;
 @Service
 public class GridSettingService {
 
-	private static final int MAX_GRID_ID_LENGTH = 200;
+	private static final int GRID_ID_LENGTH_MAX = 200;
 
 	private final GridSettingMapper gridSettingMapper;
 	private final JsonMapper jsonMapper;
@@ -32,7 +32,7 @@ public class GridSettingService {
 	}
 
 	/** 저장된 설정 { layout: [...] }. 없으면 JSON null (프론트 useGridSettings가 기본 배치 사용) */
-	public JsonNode find(LoginUser user, String gridId) {
+	public JsonNode findGridSetting(LoginUser user, String gridId) {
 		String layoutJson = gridSettingMapper.findLayout(user.userId(), gridId);
 		if (layoutJson == null) {
 			return NullNode.getInstance();
@@ -45,10 +45,10 @@ public class GridSettingService {
 	@Transactional
 	public void save(LoginUser user, String gridId, JsonNode body) {
 		JsonNode layout = body == null ? null : body.get("layout");
-		if (layout == null || !layout.isArray() || gridId.length() > MAX_GRID_ID_LENGTH) {
+		if (layout == null || !layout.isArray() || gridId.length() > GRID_ID_LENGTH_MAX) {
 			throw ApiException.badRequest("그리드 설정 형식이 올바르지 않습니다.");
 		}
-		gridSettingMapper.upsertLayout(user.userId(), gridId, jsonMapper.writeValueAsString(layout));
+		gridSettingMapper.saveLayout(user.userId(), gridId, jsonMapper.writeValueAsString(layout));
 	}
 
 	@Transactional
