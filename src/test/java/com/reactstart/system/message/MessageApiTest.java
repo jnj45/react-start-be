@@ -6,7 +6,6 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -80,7 +79,7 @@ class MessageApiTest extends ApiTestSupport {
 	}
 
 	@Test
-	void 등록_수정_후_캐시_갱신과_사용안함_메시지_제외() throws Exception {
+	void 저장_후_캐시_갱신과_사용안함_메시지_제외() throws Exception {
 		String token = adminBearer();
 		String body = """
 				{"messages":[
@@ -89,8 +88,9 @@ class MessageApiTest extends ApiTestSupport {
 				""";
 		mockMvc.perform(post("/messages").header(HttpHeaders.AUTHORIZATION, token)
 						.contentType(MediaType.APPLICATION_JSON).content(body))
-				.andExpect(status().isCreated())
-				.andExpect(jsonPath("$.savedCount").value(2));
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.createdCount").value(2))
+				.andExpect(jsonPath("$.updatedCount").value(0));
 
 		String list = mockMvc.perform(get("/messages").param("messageCode", "TST0001").header(HttpHeaders.AUTHORIZATION, token))
 				.andExpect(jsonPath("$", hasSize(2)))
@@ -105,12 +105,19 @@ class MessageApiTest extends ApiTestSupport {
 				.andExpect(jsonPath("$.TST0001").value("{0}건을 처리했습니다."));
 		assertThat(messageCache.resolve("TST0001", "ko", 3)).isEqualTo("3건을 처리했습니다.");
 
-		// 사용안함(N)으로 수정하면 캐시에서 빠진다
-		mockMvc.perform(put("/messages").header(HttpHeaders.AUTHORIZATION, token)
-						.contentType(MediaType.APPLICATION_JSON)
-						.content(updateBody(koId.longValue(), "TST0001", "ko", "{0}건 처리 완료", "N")))
+		// 그리드처럼 수정 행과 신규 행을 한 번에: 수정 행은 사용안함(N)으로 → 캐시에서 빠진다
+		String mixed = """
+				{"messages":[
+				  {"messageId":%d,"messageCode":"TST0001","messageLang":"ko","messageContent":"{0}건 처리 완료","useYn":"N"},
+				  {"messageId":null,"messageCode":"TST0002","messageLang":"ko","messageContent":"신규 행","useYn":"Y"}]}
+				""".formatted(koId.longValue());
+		mockMvc.perform(post("/messages").header(HttpHeaders.AUTHORIZATION, token)
+						.contentType(MediaType.APPLICATION_JSON).content(mixed))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.savedCount").value(1));
+				.andExpect(jsonPath("$.createdCount").value(1))
+				.andExpect(jsonPath("$.updatedCount").value(1));
+		mockMvc.perform(get("/messages").param("messageCode", "TST000").header(HttpHeaders.AUTHORIZATION, token))
+				.andExpect(jsonPath("$", hasSize(3)));
 		mockMvc.perform(get("/messages").param("messageCode", "TST0001").param("messageContent", "완료")
 						.header(HttpHeaders.AUTHORIZATION, token))
 				.andExpect(jsonPath("$[0].useYn").value("N"))
@@ -124,7 +131,7 @@ class MessageApiTest extends ApiTestSupport {
 	}
 
 	@Test
-	void 등록_시_필수값_형식_언어_서버_검증() throws Exception {
+	void 저장_시_필수값_형식_언어_서버_검증() throws Exception {
 		String token = adminBearer();
 		mockMvc.perform(post("/messages").header(HttpHeaders.AUTHORIZATION, token)
 						.contentType(MediaType.APPLICATION_JSON).content("{\"messages\":[]}"))
@@ -174,32 +181,72 @@ class MessageApiTest extends ApiTestSupport {
 				.andExpect(jsonPath("$", hasSize(0)));
 
 		// 수정으로 다른 메시지와 같은 코드·언어로 바꾸기
-		String list = mockMvc.perform(get("/messages").param("messageCode", "COM0002").header(HttpHeaders.AUTHORIZATION, token))
-				.andReturn().getResponse().getContentAsString();
-		List<Number> koIds = JsonPath.read(list, "$[?(@.messageLang == 'ko')].messageId");
-		long id = koIds.getFirst().longValue();
-		mockMvc.perform(put("/messages").header(HttpHeaders.AUTHORIZATION, token)
+		long id = messageId(token, "COM0002", "ko");
+		mockMvc.perform(post("/messages").header(HttpHeaders.AUTHORIZATION, token)
 						.contentType(MediaType.APPLICATION_JSON).content(updateBody(id, "COM0001", "ko", "중복", "Y")))
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.message").value("메시지 코드와 언어가 중복되었습니다. (COM0001 / ko)"));
 		// 자기 자신과는 중복이 아니다 (코드·언어 그대로 내용만 수정)
-		mockMvc.perform(put("/messages").header(HttpHeaders.AUTHORIZATION, token)
+		mockMvc.perform(post("/messages").header(HttpHeaders.AUTHORIZATION, token)
 						.contentType(MediaType.APPLICATION_JSON).content(updateBody(id, "COM0002", "ko", "등록 완료되었습니다.", "Y")))
 				.andExpect(status().isOk());
 	}
 
 	@Test
-	void 수정_시_없는_메시지와_ID_누락_검증() throws Exception {
+	void 수정_행의_없는_메시지와_같은_메시지_중복_검증() throws Exception {
 		String token = adminBearer();
-		mockMvc.perform(put("/messages").header(HttpHeaders.AUTHORIZATION, token)
-						.contentType(MediaType.APPLICATION_JSON).content(updateBody(999_999_999L, "TST0003", "ko", "없음", "Y")))
+		// 신규 행 다음의 수정 행 → 행 번호는 그리드 순서(2행)
+		String body = """
+				{"messages":[
+				  {"messageCode":"TST0003","messageLang":"ko","messageContent":"신규","useYn":"Y"},
+				  {"messageId":999999999,"messageCode":"TST0004","messageLang":"ko","messageContent":"없음","useYn":"Y"}]}
+				""";
+		mockMvc.perform(post("/messages").header(HttpHeaders.AUTHORIZATION, token)
+						.contentType(MediaType.APPLICATION_JSON).content(body))
 				.andExpect(status().isNotFound())
-				.andExpect(jsonPath("$.message").value("1행의 메시지를 찾을 수 없습니다."));
-		mockMvc.perform(put("/messages").header(HttpHeaders.AUTHORIZATION, token)
-						.contentType(MediaType.APPLICATION_JSON)
-						.content("{\"messages\":[{\"messageCode\":\"TST0003\",\"messageLang\":\"ko\",\"messageContent\":\"ID 없음\",\"useYn\":\"Y\"}]}"))
+				.andExpect(jsonPath("$.message").value("2행의 메시지를 찾을 수 없습니다."));
+		// 실패하면 신규 행도 저장되지 않는다
+		mockMvc.perform(get("/messages").param("messageCode", "TST0003").header(HttpHeaders.AUTHORIZATION, token))
+				.andExpect(jsonPath("$", hasSize(0)));
+
+		long id = messageId(token, "COM0002", "ko");
+		String twice = """
+				{"messages":[
+				  {"messageId":%d,"messageCode":"COM0002","messageLang":"ko","messageContent":"첫째","useYn":"Y"},
+				  {"messageId":%d,"messageCode":"COM0002","messageLang":"ko","messageContent":"둘째","useYn":"Y"}]}
+				""".formatted(id, id);
+		mockMvc.perform(post("/messages").header(HttpHeaders.AUTHORIZATION, token)
+						.contentType(MediaType.APPLICATION_JSON).content(twice))
 				.andExpect(status().isBadRequest())
-				.andExpect(jsonPath("$.message").value("1행의 메시지 ID가 없습니다."));
+				.andExpect(jsonPath("$.message").value("2행의 메시지가 이미 앞 행에 있습니다. 같은 메시지는 한 번만 수정할 수 있습니다."));
+	}
+
+	@Test
+	void 기존_행의_코드를_바꾸고_그_코드로_신규_등록() throws Exception {
+		String token = adminBearer();
+		long id = messageId(token, "COM0015", "ko");
+		// 신규 행이 앞에 있어도 수정을 먼저 저장하므로 유니크 인덱스에 걸리지 않는다
+		String body = """
+				{"messages":[
+				  {"messageCode":"COM0015","messageLang":"ko","messageContent":"새 COM0015","useYn":"Y"},
+				  {"messageId":%d,"messageCode":"COM0016","messageLang":"ko","messageContent":"옮긴 메시지","useYn":"Y"}]}
+				""".formatted(id);
+		mockMvc.perform(post("/messages").header(HttpHeaders.AUTHORIZATION, token)
+						.contentType(MediaType.APPLICATION_JSON).content(body))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.createdCount").value(1))
+				.andExpect(jsonPath("$.updatedCount").value(1));
+		mockMvc.perform(get("/messages").param("messageCode", "COM0015").header(HttpHeaders.AUTHORIZATION, token))
+				.andExpect(jsonPath("$[?(@.messageLang == 'ko')].messageContent").value(hasItem("새 COM0015")));
+		assertThat(messageId(token, "COM0016", "ko")).isEqualTo(id);
+	}
+
+	/** 목록 조회로 코드·언어에 해당하는 메시지 ID를 찾는다 */
+	private long messageId(String token, String code, String lang) throws Exception {
+		String list = mockMvc.perform(get("/messages").param("messageCode", code).header(HttpHeaders.AUTHORIZATION, token))
+				.andReturn().getResponse().getContentAsString();
+		List<Number> ids = JsonPath.read(list, "$[?(@.messageCode == '" + code + "' && @.messageLang == '" + lang + "')].messageId");
+		return ids.getFirst().longValue();
 	}
 
 	private static String createBody(String code, String lang, String content, String useYn) {

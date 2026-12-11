@@ -11,8 +11,7 @@ import com.reactstart.code.CodeItem;
 import com.reactstart.code.CodeMapper;
 import com.reactstart.common.error.ApiException;
 import com.reactstart.common.security.LoginUser;
-import com.reactstart.system.message.MessageCreateRequest.NewMessage;
-import com.reactstart.system.message.MessageUpdateRequest.ChangedMessage;
+import com.reactstart.system.message.MessageSaveRequest.SaveMessage;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,12 +20,12 @@ import org.springframework.transaction.annotation.Transactional;
  * 메시지관리 (시스템관리 > 기본정보관리 > 메시지관리)
  *
  * 권한: 조회·등록·수정·캐시 갱신은 시스템 관리자(ADMIN)만 (403). 메시지 번들 조회는 로그인 사용자 누구나.
- * 등록·수정 (그리드의 여러 행을 한 번에, 하나라도 틀리면 전체 저장 안 함)
+ * 저장 = 등록·수정 (그리드의 신규·수정 행을 POST 한 번에. messageId 없으면 등록, 있으면 수정. 하나라도 틀리면 전체 저장 안 함)
  *   - 필수: 메시지 코드·언어·내용·사용여부
  *   - 메시지 코드: 영문 대문자 3자리(메시지그룹) + 숫자 4자리. 예) COM0001
  *   - 언어: 공통코드 LANGUAGE 값, 내용: 255자 이내, 사용여부: Y/N
  *   - 코드 + 언어는 중복 불가 (요청 안에서도, DB와도) → 409 "메시지 코드와 언어가 중복되었습니다."
- *   - 수정은 메시지 ID로 대상을 찾고, 코드·언어도 바꿀 수 있다
+ *   - 수정 행은 메시지 ID로 대상을 찾고(없으면 404), 코드·언어도 바꿀 수 있다
  * 저장 트랜잭션이 끝나면 메시지 캐시를 비운다 (MessageCache 상단 참고)
  */
 @Service
@@ -55,59 +54,53 @@ public class MessageService {
 		return messageMapper.search(MessageQuery.of(search));
 	}
 
+	/**
+	 * 그리드 저장: 신규 행(messageId 없음)은 등록, 기존 행(messageId 있음)은 수정. 한 트랜잭션이라 하나라도 실패하면 전부 취소.
+	 * 검증(형식·존재·중복)을 모두 마친 뒤 수정 → 등록 순서로 저장한다.
+	 *   수정을 먼저 하는 이유: 기존 행의 코드를 바꾸고 그 코드를 신규 행이 받는 경우(A: COM0001→COM0009, 신규: COM0001)
+	 *   등록을 먼저 하면 아직 바뀌기 전의 A와 겹쳐 유니크 인덱스 오류가 난다.
+	 */
 	@Transactional
-	public MessageSaveResponse create(LoginUser user, MessageCreateRequest request) {
+	public MessageSaveResponse save(LoginUser user, MessageSaveRequest request) {
 		requireAdmin(user);
-		List<NewMessage> rows = requireRows(request == null ? null : request.messages());
-		List<MessageRecord> records = new ArrayList<>();
-		for (NewMessage row : rows) {
-			records.add(toRecord(null, row.messageCode(), row.messageLang(), row.messageContent(), row.useYn(), user));
+		List<SaveMessage> rows = request == null ? null : request.messages();
+		if (rows == null || rows.isEmpty()) {
+			throw ApiException.badRequest("저장할 메시지를 1건 이상 입력하세요.");
 		}
-		validate(records);
-		requireNoDuplicate(records, List.of());
-
-		try {
-			messageMapper.insertMessages(records);
-		} catch (DuplicateKeyException e) {
-			// 위에서 확인한 뒤 다른 사용자가 같은 코드·언어를 먼저 저장한 경우 (유니크 인덱스 ix_message_code_lang 위반)
-			throw ApiException.conflict(DUPLICATE_MESSAGE);
-		}
-		messageCache.refreshAfterTransaction();
-		return new MessageSaveResponse(records.size());
-	}
-
-	@Transactional
-	public MessageSaveResponse update(LoginUser user, MessageUpdateRequest request) {
-		requireAdmin(user);
-		List<ChangedMessage> rows = requireRows(request == null ? null : request.messages());
+		// 행 번호를 그리드 순서대로 유지하려고 전체 목록(records)으로 검증하고, 저장할 때 등록·수정으로 나눈다
 		List<MessageRecord> records = new ArrayList<>();
-		Set<Long> ids = new HashSet<>();
+		Set<Long> updateIds = new HashSet<>();
 		for (int i = 0; i < rows.size(); i++) {
-			ChangedMessage row = rows.get(i);
-			if (row.messageId() == null) {
-				throw ApiException.badRequest(rowLabel(i) + "메시지 ID가 없습니다.");
-			}
-			if (!ids.add(row.messageId())) {
+			SaveMessage row = rows.get(i);
+			if (row.messageId() != null && !updateIds.add(row.messageId())) {
 				throw ApiException.badRequest(rowLabel(i) + "메시지가 이미 앞 행에 있습니다. 같은 메시지는 한 번만 수정할 수 있습니다.");
 			}
-			records.add(toRecord(row.messageId(), row.messageCode(), row.messageLang(), row.messageContent(), row.useYn(), user));
+			records.add(toRecord(row, user));
 		}
 		validate(records);
 		for (int i = 0; i < records.size(); i++) {
-			if (!messageMapper.hasMessageId(records.get(i).messageId())) {
+			Long messageId = records.get(i).messageId();
+			if (messageId != null && !messageMapper.hasMessageId(messageId)) {
 				throw ApiException.notFound(rowLabel(i) + "메시지를 찾을 수 없습니다.");
 			}
 		}
-		// 이번에 함께 수정하는 행끼리는 요청 안에서 비교하므로 DB 비교에서는 뺀다 (두 행의 코드를 맞바꾸는 경우 등)
-		requireNoDuplicate(records, List.copyOf(ids));
+		// 이번에 함께 수정하는 행은 요청 안에서 비교하므로 DB 비교에서는 뺀다 (두 행의 코드를 맞바꾸는 경우 등)
+		requireNoDuplicate(records, List.copyOf(updateIds));
 
+		List<MessageRecord> updates = records.stream().filter(r -> r.messageId() != null).toList();
+		List<MessageRecord> inserts = records.stream().filter(r -> r.messageId() == null).toList();
 		try {
-			records.forEach(messageMapper::updateMessage);
+			updates.forEach(messageMapper::updateMessage);
+			if (!inserts.isEmpty()) {
+				messageMapper.insertMessages(inserts);
+			}
 		} catch (DuplicateKeyException e) {
+			// 위에서 확인한 뒤 다른 사용자가 같은 코드·언어를 먼저 저장한 경우 등 (유니크 인덱스 ix_message_code_lang 위반)
+			// [DuplicateKeyException] DB의 유니크 위반 오류를 Spring이 DB 종류와 관계없이 이 예외로 바꿔 준다
 			throw ApiException.conflict(DUPLICATE_MESSAGE);
 		}
 		messageCache.refreshAfterTransaction();
-		return new MessageSaveResponse(records.size());
+		return new MessageSaveResponse(inserts.size(), updates.size());
 	}
 
 	public void refreshCache(LoginUser user) {
@@ -127,14 +120,6 @@ public class MessageService {
 		if (!user.isAdmin()) {
 			throw ApiException.forbidden("시스템 관리자만 사용할 수 있습니다.");
 		}
-	}
-
-	/** [제네릭 메서드] <T>: 등록 행(NewMessage)·수정 행(ChangedMessage) 어느 목록이든 받는다 */
-	private static <T> List<T> requireRows(List<T> rows) {
-		if (rows == null || rows.isEmpty()) {
-			throw ApiException.badRequest("저장할 메시지를 1건 이상 입력하세요.");
-		}
-		return rows;
 	}
 
 	/** 행마다 필수값·형식 검증. 메시지에 행 번호(1부터)를 넣어 그리드에서 찾을 수 있게 한다 */
@@ -180,9 +165,9 @@ public class MessageService {
 	}
 
 	/** 요청 행 → 저장 값 (앞뒤 공백 제거). 검증 전이라 null일 수 있다 */
-	private static MessageRecord toRecord(Long messageId, String code, String lang, String content, String useYn,
-			LoginUser user) {
-		return new MessageRecord(messageId, trim(code), trim(lang), trim(content), trim(useYn), user.userId());
+	private static MessageRecord toRecord(SaveMessage row, LoginUser user) {
+		return new MessageRecord(row.messageId(), trim(row.messageCode()), trim(row.messageLang()),
+				trim(row.messageContent()), trim(row.useYn()), user.userId());
 	}
 
 	private static String rowLabel(int index) {
