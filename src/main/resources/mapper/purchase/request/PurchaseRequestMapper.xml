@@ -64,7 +64,8 @@
         pr.currency,
         pr.budget,
         pr.approval_no,
-        pr.remark
+        pr.remark,
+        pr.attach_id
     </sql>
 
     <select id="findDetail" resultType="com.reactstart.purchase.request.PurchaseRequestDetail">
@@ -92,11 +93,11 @@
         INSERT INTO purchase_request (
             pr_no, pr_status, company, pr_name, item_type, contract_type, req_type, in_out, currency,
             budget, due_date, contract_start, contract_end, requester_id, requester_name, req_dept,
-            req_date, approval_status, remark, created_by, updated_by
+            req_date, approval_status, remark, attach_id, created_by, updated_by
         ) VALUES (
             #{prNo}, #{prStatus}, #{company}, #{prName}, #{itemType}, #{contractType}, #{reqType}, #{inOut}, #{currency},
             #{budget}, #{dueDate}, #{contractStart}, #{contractEnd}, #{requesterId}, #{requesterName}, #{reqDept},
-            #{reqDate}, 'NONE', #{remark}, #{userId}, #{userId}
+            #{reqDate}, 'NONE', #{remark}, #{attachId}, #{userId}, #{userId}
         )
     </insert>
 
@@ -115,6 +116,7 @@
                contract_end   = #{contractEnd},
                req_date       = #{reqDate},
                remark         = #{remark},
+               attach_id      = #{attachId},
                updated_at     = now(),
                updated_by     = #{userId}
          WHERE pr_no = #{prNo}

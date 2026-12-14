@@ -8,8 +8,8 @@ import java.util.ArrayList;
 import java.util.List;
 import com.reactstart.common.docno.DocNoGenerator;
 import com.reactstart.common.error.ApiException;
-import com.reactstart.common.file.AttachmentMapper;
 import com.reactstart.common.file.Attachment;
+import com.reactstart.common.file.AttachmentService;
 import com.reactstart.common.security.LoginUser;
 import com.reactstart.purchase.request.PurchaseRequestSaveRequest.SaveAction;
 import com.reactstart.purchase.request.PurchaseRequestSaveRequest.SaveItem;
@@ -27,6 +27,10 @@ import org.springframework.transaction.annotation.Transactional;
  * 수정
  *   - 구매요청자 본인만(403), 상태 DRAFT인 건만(409)
  *   - 회사·구매요청번호·구매요청자는 그대로. 품목은 보낸 목록으로 통째로 교체 (순번 1부터)
+ *   - 첨부파일 ID를 비워 보내면 기존 값 유지
+ * 첨부파일
+ *   - 화면이 먼저 POST /attachments 로 파일을 올리고, 받은 attachId를 저장 요청에 담아 보낸다 (업로드된 적 있는 ID인지 확인)
+ *   - 상세 조회 시 attach_id 의 사용 중인 파일 목록을 함께 돌려준다
  * 화면에서도 같은 검증을 하지만, 서버는 요청을 믿지 않고 반드시 다시 검증한다.
  */
 @Service
@@ -39,14 +43,14 @@ public class PurchaseRequestService {
 	private static final int REMARK_BYTES_MAX = 1000;
 
 	private final PurchaseRequestMapper purchaseRequestMapper;
-	private final AttachmentMapper attachmentMapper;
+	private final AttachmentService attachmentService;
 	private final DocNoGenerator docNoGenerator;
 	private final Clock clock;
 
-	public PurchaseRequestService(PurchaseRequestMapper purchaseRequestMapper, AttachmentMapper attachmentMapper,
+	public PurchaseRequestService(PurchaseRequestMapper purchaseRequestMapper, AttachmentService attachmentService,
 			DocNoGenerator docNoGenerator, Clock clock) {
 		this.purchaseRequestMapper = purchaseRequestMapper;
-		this.attachmentMapper = attachmentMapper;
+		this.attachmentService = attachmentService;
 		this.docNoGenerator = docNoGenerator;
 		this.clock = clock;
 	}
@@ -71,7 +75,7 @@ public class PurchaseRequestService {
 		if (detail == null) {
 			throw ApiException.notFound("구매요청을 찾을 수 없습니다.");
 		}
-		List<Attachment> attachments = attachmentMapper.findAttachments(Attachment.REF_PURCHASE_REQUEST, prNo);
+		List<Attachment> attachments = isBlank(detail.attachId()) ? List.of() : attachmentService.findAttachments(detail.attachId());
 		return new PurchaseRequestDetailResponse(detail, attachments);
 	}
 
@@ -85,7 +89,7 @@ public class PurchaseRequestService {
 		validate(request, request.company(), today);
 
 		String prNo = docNoGenerator.next(DOC_TYPE, today);
-		PurchaseRequestRecord record = toRecord(prNo, request, request.company().trim(), user, today);
+		PurchaseRequestRecord record = toRecord(prNo, request, request.company().trim(), attachIdOrEmpty(request), user, today);
 		purchaseRequestMapper.insertRequest(record);
 		purchaseRequestMapper.insertItems(prNo, toItems(request));
 		return new PurchaseRequestSaveResponse(prNo);
@@ -107,7 +111,8 @@ public class PurchaseRequestService {
 		LocalDate today = LocalDate.now(clock);
 		// 회사는 바꿀 수 없으므로 기존 값으로 검증·저장한다
 		validate(request, current.company(), today);
-		PurchaseRequestRecord record = toRecord(prNo, request, current.company(), user, today);
+		String attachId = isBlank(request.attachId()) ? current.attachId() : attachIdOrEmpty(request);
+		PurchaseRequestRecord record = toRecord(prNo, request, current.company(), attachId, user, today);
 		purchaseRequestMapper.updateRequest(record);
 		purchaseRequestMapper.deleteItems(prNo);
 		purchaseRequestMapper.insertItems(prNo, toItems(request));
@@ -165,11 +170,18 @@ public class PurchaseRequestService {
 				throw ApiException.badRequest("구매요청품목 " + (i + 1) + "행의 품목을 확인하세요.");
 			}
 		}
+		if (!isBlank(r.attachId())) {
+			attachmentService.requireAttachId(r.attachId().trim());
+		}
+	}
+
+	private static String attachIdOrEmpty(PurchaseRequestSaveRequest r) {
+		return isBlank(r.attachId()) ? "" : r.attachId().trim();
 	}
 
 	/** 저장할 헤더 값: 구매요청일자 = 오늘, 단가계약이 아니면 계약기간 비움, 구매요청자 = 로그인 사용자 */
 	private PurchaseRequestRecord toRecord(String prNo, PurchaseRequestSaveRequest r, String company,
-			LoginUser user, LocalDate today) {
+			String attachId, LoginUser user, LocalDate today) {
 		boolean unitPrice = UNIT_PRICE.equals(r.contractType());
 		String status = r.action() == SaveAction.DRAFT ? STATUS_DRAFT : "REQUESTED";
 		return new PurchaseRequestRecord(
@@ -191,6 +203,7 @@ public class PurchaseRequestService {
 				user.deptName(),
 				today,
 				nullToEmpty(r.remark()),
+				attachId,
 				user.userId());
 	}
 

@@ -124,7 +124,7 @@ class OpenApiDocsTest extends ApiTestSupport {
 		List<String> prRequired = JsonPath.read(docs, "$.components.schemas.PurchaseRequest.required");
 		assertThat(prRequired).containsExactlyInAnyOrderElementsOf(prFields.keySet()).contains("prNo", "reqDate");
 		assertThat(JsonPath.<List<String>>read(docs, "$.components.schemas.Attachment.required"))
-				.containsExactlyInAnyOrder("fileId", "fileName", "size");
+				.containsExactlyInAnyOrder("attachId", "attachSeq", "orgFileName", "fileSize");
 		assertThat(JsonPath.<List<String>>read(docs, "$.components.schemas.ErrorResponse.required")).containsExactly("message");
 		// NOT_REQUIRED 필드(@JsonInclude(NON_NULL)로 null이면 빠짐)는 필수에서 제외
 		assertThat(JsonPath.<List<String>>read(docs, "$.components.schemas.LoginResponse.required")).containsExactly("status");

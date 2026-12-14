@@ -45,6 +45,8 @@ public record PurchaseRequestSaveRequest(
 		String reqDate,
 		@Schema(description = "비고 (1,000 Byte 이내)")
 		String remark,
+		@Schema(description = "첨부파일 ID (POST /attachments 업로드 응답의 attachId). 첨부파일이 없으면 비움. 수정 때 비우면 기존 값 유지")
+		String attachId,
 		@Schema(description = "구매요청품목 (1건 이상)", requiredMode = RequiredMode.REQUIRED)
 		List<SaveItem> items) {
 

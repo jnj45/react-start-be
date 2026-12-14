@@ -1,16 +1,73 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<!-- 첨부파일 SQL. XML 매퍼 작성법은 mapper/auth/AuthMapper.xml 상단 참고 -->
+<!--
+    첨부파일 SQL. XML 매퍼 작성법은 mapper/auth/AuthMapper.xml 상단, include·foreach는 mapper/purchase/request/PurchaseRequestMapper.xml 참고
+    파라미터가 여러 개면(insertAttachment, updateUseYn) 메서드 파라미터 이름으로 쓴다: #{userId}, record의 필드는 #{record.attachId}
+-->
 <mapper namespace="com.reactstart.common.file.AttachmentMapper">
 
     <select id="findAttachments" resultType="com.reactstart.common.file.Attachment">
-        SELECT file_id,
-               file_name,
-               file_size AS size
+        SELECT attach_id,
+               attach_seq,
+               org_file_name,
+               file_size
           FROM attachment
-         WHERE ref_type = #{refType}
-           AND ref_id = #{refId}
-         ORDER BY sort_order, file_id
+         WHERE attach_id = #{attachId}
+           AND use_yn = 'Y'
+         ORDER BY attach_seq
     </select>
+
+    <!-- AttachmentRecord 필드 = attachment 행 (생성·수정 정보 제외) -->
+    <sql id="recordColumns">
+        attach_id,
+        attach_seq,
+        org_file_name,
+        svr_file_name,
+        svr_file_path,
+        file_size,
+        use_yn
+    </sql>
+
+    <select id="findAttachmentRecords" resultType="com.reactstart.common.file.AttachmentRecord">
+        SELECT <include refid="recordColumns"/>
+          FROM attachment
+         WHERE attach_id = #{attachId}
+         ORDER BY attach_seq
+    </select>
+
+    <select id="findAttachmentRecordsForUpdate" resultType="com.reactstart.common.file.AttachmentRecord">
+        SELECT <include refid="recordColumns"/>
+          FROM attachment
+         WHERE attach_id = #{attachId}
+         ORDER BY attach_seq
+           FOR UPDATE
+    </select>
+
+    <!-- EXISTS: 한 행이라도 있으면 true (boolean으로 받는다) -->
+    <select id="hasAttachId" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM attachment WHERE attach_id = #{attachId})
+    </select>
+
+    <insert id="insertAttachment">
+        INSERT INTO attachment (
+            attach_id, attach_seq, org_file_name, svr_file_name, svr_file_path, file_size, use_yn, created_by, updated_by
+        ) VALUES (
+            #{record.attachId}, #{record.attachSeq}, #{record.orgFileName}, #{record.svrFileName}, #{record.svrFilePath},
+            #{record.fileSize}, #{record.useYn}, #{userId}, #{userId}
+        )
+    </insert>
+
+    <!-- foreach open/close/separator: (1, 2, 3) 처럼 괄호와 쉼표를 붙여 IN 목록을 만든다 -->
+    <update id="updateUseYn">
+        UPDATE attachment
+           SET use_yn     = #{useYn},
+               updated_at = now(),
+               updated_by = #{userId}
+         WHERE attach_id = #{attachId}
+           AND attach_seq IN
+        <foreach collection="attachSeqs" item="seq" open="(" separator="," close=")">
+            #{seq}
+        </foreach>
+    </update>
 
 </mapper>

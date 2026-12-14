@@ -132,13 +132,19 @@ INSERT INTO purchase_request_item (pr_no, seq, progress_status, item_code, item_
     ('PR2026120015', 4, '구매요청접수', '002031', 'A4 복사용지', '80g 2,500매/박스', 'BOX', 'BOX', 5, 1, 15, '본사 PMO', '', '')
 ON CONFLICT DO NOTHING;
 
--- 첨부파일 (목록 표시용 정보만. 실제 파일 저장·다운로드는 아직 없음)
-INSERT INTO attachment (file_id, ref_type, ref_id, file_name, file_size, sort_order) VALUES
-    ('F0301', 'PURCHASE_REQUEST', 'PR2026120003', '경비용역_과업지시서.pdf', 482133, 1),
-    ('F0401', 'PURCHASE_REQUEST', 'PR2026120004', '전기설비_설계도면.dwg', 3215870, 1),
-    ('F0402', 'PURCHASE_REQUEST', 'PR2026120004', '공사내역서.xlsx', 88412, 2),
-    ('F1201', 'PURCHASE_REQUEST', 'PR2026120012', '소방설비_점검결과.pdf', 1204551, 1)
-ON CONFLICT (file_id) DO NOTHING;
+-- 첨부파일 (목록 표시용 정보만. 저장소에 실제 파일이 없으므로 다운로드하면 404 '파일을 찾을 수 없습니다')
+-- 첨부파일 ID는 고정 UUID, 저장 파일명은 "첨부파일ID + 순번 2자리 + .확장자" (AttachmentService 규칙과 같게)
+INSERT INTO attachment (attach_id, attach_seq, org_file_name, svr_file_name, svr_file_path, file_size, created_by, updated_by) VALUES
+    ('00000000-0000-4000-8000-000000000003', 1, '경비용역_과업지시서.pdf', '00000000-0000-4000-8000-00000000000301.pdf', '202612', 482133, 'admin', 'admin'),
+    ('00000000-0000-4000-8000-000000000004', 1, '전기설비_설계도면.dwg', '00000000-0000-4000-8000-00000000000401.dwg', '202612', 3215870, 'admin', 'admin'),
+    ('00000000-0000-4000-8000-000000000004', 2, '공사내역서.xlsx', '00000000-0000-4000-8000-00000000000402.xlsx', '202612', 88412, 'admin', 'admin'),
+    ('00000000-0000-4000-8000-000000000012', 1, '소방설비_점검결과.pdf', '00000000-0000-4000-8000-00000000001201.pdf', '202612', 1204551, 'admin', 'admin')
+ON CONFLICT DO NOTHING;
+
+-- 구매요청 ↔ 첨부파일 연결 (아직 연결 안 된 건만 → 화면에서 바꾼 값은 다시 실행해도 덮어쓰지 않는다)
+UPDATE purchase_request SET attach_id = '00000000-0000-4000-8000-000000000003' WHERE pr_no = 'PR2026120003' AND attach_id = '';
+UPDATE purchase_request SET attach_id = '00000000-0000-4000-8000-000000000004' WHERE pr_no = 'PR2026120004' AND attach_id = '';
+UPDATE purchase_request SET attach_id = '00000000-0000-4000-8000-000000000012' WHERE pr_no = 'PR2026120012' AND attach_id = '';
 
 -- 구매요청번호 채번: 샘플이 PR2026120001~0015를 쓰므로 2026년 12월은 16번부터 발급
 INSERT INTO doc_no_seq (doc_type, yyyymm, last_seq) VALUES ('PR', '202612', 15)

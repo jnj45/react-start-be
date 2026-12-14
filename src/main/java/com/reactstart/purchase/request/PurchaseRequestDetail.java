@@ -32,5 +32,6 @@ public record PurchaseRequestDetail(
 		@Schema(description = "예산 통화 (공통코드 CURRENCY)", example = "KRW") String currency,
 		@Schema(description = "예산 금액") BigDecimal budget,
 		@Schema(description = "결재번호 (상신 전이면 '')") String approvalNo,
-		@Schema(description = "비고") String remark) {
+		@Schema(description = "비고") String remark,
+		@Schema(description = "첨부파일 ID (없으면 ''). 첨부파일을 추가로 올릴 때 POST /attachments 에 보낸다") String attachId) {
 }

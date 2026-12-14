@@ -11,6 +11,8 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
@@ -54,6 +56,21 @@ public class GlobalExceptionHandler {
 	@ExceptionHandler({MissingServletRequestParameterException.class, MethodArgumentTypeMismatchException.class})
 	public ResponseEntity<ErrorResponse> handleBadParameter(Exception e) {
 		return badRequest("요청 값이 올바르지 않습니다.");
+	}
+
+	/**
+	 * 업로드 요청 전체가 spring.servlet.multipart.max-request-size 를 넘음 (파일 1개·첨부 전체 용량 검사는 AttachmentService)
+	 * [MaxUploadSizeExceededException] 컨트롤러에 들어가기 전, multipart 요청을 읽는 단계에서 난다
+	 */
+	@ExceptionHandler(MaxUploadSizeExceededException.class)
+	public ResponseEntity<ErrorResponse> handleMaxUploadSize(MaxUploadSizeExceededException e) {
+		return badRequest("한 번에 올릴 수 있는 파일 용량을 초과했습니다. 나누어 올려 주세요.");
+	}
+
+	/** multipart 형식이 아닌 요청을 업로드 API로 보냄 */
+	@ExceptionHandler(MultipartException.class)
+	public ResponseEntity<ErrorResponse> handleMultipart(MultipartException e) {
+		return badRequest("파일 업로드 요청 형식이 올바르지 않습니다.");
 	}
 
 	@ExceptionHandler(NoResourceFoundException.class)
